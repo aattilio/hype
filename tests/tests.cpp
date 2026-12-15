@@ -537,6 +537,35 @@ static void write(const QString &path, const QString &content) {
         QCOMPARE(deck.source(), source);
         QCOMPARE(deck.palette(), palette);
     }
+    void followsAppChromeTokens() {
+        QTemporaryDir files;
+        QVERIFY(QDir().mkpath(files.filePath("current/theme")));
+        const QString theme = files.path() + "/current/theme";
+        write(theme + "/colors.toml", "accent = '#7788ff'\n");
+        // The staged shell.toml's [app] section drives the chrome, quoted or
+        // bare, with or without a note.
+        write(theme + "/shell.toml",
+              "[bar]\nsize-horizontal = 26 # not chrome\n\n[app]\nradius = 2 # corners\n"
+              "border-width = \"2\"\nshadow = false\n");
+        AppTheme app(files.path() + "/current");
+        QCOMPARE(app.appRadius(), 2);
+        QCOMPARE(app.appBorderWidth(), 2);
+        QVERIFY(!app.appShadow());
+        // A section without a key leaves that token at its fallback.
+        write(theme + "/shell.toml", "[app]\nradius = 12\n");
+        QTRY_COMPARE(app.appRadius(), 12);
+        QCOMPARE(app.appBorderWidth(), 0);
+        QVERIFY(app.appShadow());
+        // Without the section the chrome follows Hyprland's rounding, which a
+        // theme switch can move under a running app.
+        write(theme + "/hyprland.lua", "hl.config({\n  decoration = {\n    rounding = 6,\n  },\n})\n");
+        QTRY_COMPARE(app.rounding(), 6);
+        QCOMPARE(app.appRadius(), 12);
+        write(theme + "/shell.toml", "[bar]\nsize-horizontal = 26\n");
+        QTRY_COMPARE(app.appRadius(), 6);
+        QCOMPARE(app.appBorderWidth(), 0);
+        QVERIFY(app.appShadow());
+    }
     void presentationSize() {
         QTemporaryDir files;
         QVERIFY(QDir().mkpath(files.path() + "/images"));

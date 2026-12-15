@@ -94,12 +94,13 @@ void AppTheme::reload() {
         m_rounding = rounding;
         emit changed();
     }
+    readAppChrome(theme + "/shell.toml");
     // Theme switching replaces symlinks; atomic saves replace file inodes.
     // Watch their parents as well, and re-arm after every change.
     const QStringList watched = m_watcher.files() + m_watcher.directories();
     if (!watched.isEmpty())
         m_watcher.removePaths(watched);
-    QStringList paths{m_currentDirectory, theme, path};
+    QStringList paths{m_currentDirectory, theme, path, theme + "/shell.toml"};
     paths.append(windowFiles);
     QString ancestor = QFileInfo(m_currentDirectory).absolutePath();
     while (!QFileInfo::exists(ancestor) && ancestor != "/")
@@ -109,4 +110,62 @@ void AppTheme::reload() {
     for (const auto &entry : paths)
         if (QFileInfo::exists(entry))
             m_watcher.addPath(entry);
+}
+
+// The [app] section of Omarchy's staged shell.toml: the chrome tokens its Qt
+// apps share. Values may be quoted and may carry a trailing note. Without the
+// section the chrome keeps Hyprland's rounding, no border, and a shadow.
+void AppTheme::readAppChrome(const QString &shellConfig) {
+    bool section = false;
+    int chromeRadius = -1, chromeBorder = -1;
+    bool chromeShadow = true;
+    QFile shell(shellConfig);
+    if (shell.open(QIODevice::ReadOnly)) {
+        while (!shell.atEnd()) {
+            QString line = QString::fromUtf8(shell.readLine());
+            if (const qsizetype comment = line.indexOf('#'); comment >= 0)
+                line.truncate(comment);
+            line = line.trimmed();
+            if (line.isEmpty())
+                continue;
+            if (line.startsWith('[')) {
+                section |= line.compare(QLatin1String("[app]"), Qt::CaseInsensitive) == 0;
+                continue;
+            }
+            if (!section)
+                continue;
+            const qsizetype equals = line.indexOf('=');
+            if (equals < 0)
+                continue;
+            const QString key = line.left(equals).trimmed();
+            QString value = line.mid(equals + 1).trimmed();
+            if (value.size() >= 2 && ((value.front() == '"' && value.back() == '"')
+                                      || (value.front() == '\'' && value.back() == '\'')))
+                value = value.mid(1, value.size() - 2);
+            bool ok = false;
+            if (key == QLatin1String("radius")) {
+                const int number = value.toInt(&ok);
+                if (ok && number >= 0)
+                    chromeRadius = number;
+            } else if (key == QLatin1String("border-width")) {
+                const int number = value.toInt(&ok);
+                if (ok && number >= 0)
+                    chromeBorder = number;
+            } else if (key == QLatin1String("shadow")) {
+                if (value == QLatin1String("false"))
+                    chromeShadow = false;
+                else if (value == QLatin1String("true"))
+                    chromeShadow = true;
+            }
+        }
+    }
+    const int appRadius = section && chromeRadius >= 0 ? chromeRadius : m_rounding;
+    const int appBorderWidth = section && chromeBorder >= 0 ? chromeBorder : 0;
+    const bool appShadow = section ? chromeShadow : true;
+    if (appRadius != m_appRadius || appBorderWidth != m_appBorderWidth || appShadow != m_appShadow) {
+        m_appRadius = appRadius;
+        m_appBorderWidth = appBorderWidth;
+        m_appShadow = appShadow;
+        emit changed();
+    }
 }

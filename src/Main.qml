@@ -13,7 +13,11 @@ ApplicationWindow {
     title: deck.title + (deck.dirty ? " •" : "") + " — Hype"
     AppTheme { id: appTheme }
     readonly property var ui: appTheme.colors
-    readonly property int rounding: appTheme.rounding
+    // Chrome follows the [app] tokens of Omarchy's shell.toml, falling back to
+    // Hyprland's rounding when the theme ships no section.
+    readonly property int rounding: appTheme.appRadius
+    // Panels that already draw a border take the theme's border width.
+    readonly property int chromeBorder: appTheme.appBorderWidth
     // Small controls soften only when the desktop theme rounds its windows.
     readonly property int softRadius: Math.min(3, rounding)
     color: presenting ? ui.background : ui.panel
@@ -481,7 +485,7 @@ ApplicationWindow {
                     text: qsTr("End show")
                     onClicked: win.togglePresent()
                     contentItem: Text { text: parent.text; color: win.ui.foreground; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-                    background: Rectangle { color: parent.hovered ? win.ui.hover : win.ui.button; radius: win.softRadius; border.color: win.ui.border }
+                    background: Rectangle { color: parent.hovered ? win.ui.hover : win.ui.button; radius: win.softRadius; border.width: win.chromeBorder; border.color: win.ui.border }
                 }
             }
             RowLayout {
@@ -495,7 +499,7 @@ ApplicationWindow {
                             anchors.centerIn: parent
                             width: Math.min(parent.width, parent.height * 16 / 9)
                             height: width * 9 / 16
-                            color: deck.background; border.color: win.ui.border
+                            color: deck.background; border.width: win.chromeBorder; border.color: win.ui.border
                             Image {
                                 anchors.fill: parent
                                 source: "image://slides/" + (deck.revision, deck.renderId(deck.selected))
@@ -514,7 +518,7 @@ ApplicationWindow {
                             anchors.centerIn: parent
                             width: Math.min(parent.width, parent.height * 16 / 9)
                             height: width * 9 / 16
-                            color: deck.background; border.color: win.ui.border
+                            color: deck.background; border.width: win.chromeBorder; border.color: win.ui.border
                             Image {
                                 anchors.fill: parent
                                 source: deck.selected + 1 < deck.count
@@ -534,7 +538,7 @@ ApplicationWindow {
             Label { text: qsTr("Speaker notes"); font.capitalization: Font.AllUppercase; color: win.ui.muted; font.pixelSize: 12; font.bold: true }
             ScrollView {
                 Layout.fillWidth: true; Layout.fillHeight: true; clip: true
-                background: Rectangle { color: win.ui.panel; radius: win.rounding; border.color: win.ui.border }
+                background: Rectangle { color: win.ui.panel; radius: win.rounding; border.width: win.chromeBorder; border.color: win.ui.border }
                 TextArea {
                     objectName: "presenterNotes"; readOnly: true; selectByMouse: true
                     text: deck.speakerNotes || qsTr("No speaker notes for this slide.")
@@ -600,7 +604,7 @@ ApplicationWindow {
         x: Math.max(16, Math.min(parent.width - width - 16, pasteDialog.center.x - width / 2))
         y: Math.max(16, Math.min(parent.height - height - 16, pasteDialog.center.y - height / 2))
         onClosed: if (deck.compressingImage) deck.cancelPaste()
-        background: Rectangle { color: win.ui.panel; border.color: win.ui.border; radius: win.rounding }
+        background: Rectangle { color: win.ui.panel; border.width: win.chromeBorder; border.color: win.ui.border; radius: win.rounding }
         Overlay.modal: Rectangle { color: "#660b0d14" }
         contentItem: ColumnLayout {
             spacing: 18
@@ -645,7 +649,7 @@ ApplicationWindow {
         }
         onOpened: { pasteName.forceActiveFocus(); pasteName.selectAll() }
         onClosed: { deck.cancelPaste(); if (returnFocus) returnFocus.forceActiveFocus() }
-        background: Rectangle { color: win.ui.panel; border.color: win.ui.border; radius: win.rounding }
+        background: Rectangle { color: win.ui.panel; border.width: win.chromeBorder; border.color: win.ui.border; radius: win.rounding }
         Overlay.modal: Rectangle { color: "#660b0d14" }
         contentItem: ColumnLayout {
             spacing: 18
@@ -663,7 +667,7 @@ ApplicationWindow {
                     font.pixelSize: 16; color: win.ui.foreground
                     selectionColor: win.ui.selection; selectedTextColor: win.ui.selectionText
                     leftPadding: 12; rightPadding: 12
-                    background: Rectangle { color: win.ui.background; radius: Math.min(4, win.rounding); border.color: pasteName.activeFocus ? win.ui.accent : win.ui.border }
+                    background: Rectangle { color: win.ui.background; radius: Math.min(4, win.rounding); border.width: win.chromeBorder; border.color: pasteName.activeFocus ? win.ui.accent : win.ui.border }
                     onTextEdited: pasteDialog.error = ""
                     onAccepted: if (text.trim()) pasteDialog.save()
                 }
@@ -679,14 +683,14 @@ ApplicationWindow {
                 Button {
                     id: cancelPasteButton; text: qsTr("Cancel"); implicitHeight: 38; implicitWidth: 84
                     contentItem: Text { text: parent.text; color: win.ui.foreground; font.pixelSize: 14; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-                    background: Rectangle { color: cancelPasteButton.hovered ? win.ui.hover : win.ui.button; radius: Math.min(4, win.rounding); border.color: cancelPasteButton.activeFocus ? win.ui.accent : "transparent" }
+                    background: Rectangle { color: cancelPasteButton.hovered ? win.ui.hover : win.ui.button; radius: Math.min(4, win.rounding); border.width: win.chromeBorder; border.color: cancelPasteButton.activeFocus ? win.ui.accent : "transparent" }
                     onClicked: pasteDialog.close()
                 }
                 Button {
                     id: savePasteButton; text: pasteDialog.isVideo ? qsTr("Save video") : qsTr("Save image")
                     implicitHeight: 38; implicitWidth: 112; enabled: pasteName.text.trim().length > 0
                     contentItem: Text { text: parent.text; color: win.ui.accentText; font.pixelSize: 14; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-                    background: Rectangle { color: !savePasteButton.enabled ? win.ui.border : savePasteButton.hovered ? win.ui.accentHover : win.ui.accent; radius: Math.min(4, win.rounding); border.color: savePasteButton.activeFocus ? win.ui.foreground : "transparent" }
+                    background: Rectangle { color: !savePasteButton.enabled ? win.ui.border : savePasteButton.hovered ? win.ui.accentHover : win.ui.accent; radius: Math.min(4, win.rounding); border.width: win.chromeBorder; border.color: savePasteButton.activeFocus ? win.ui.foreground : "transparent" }
                     onClicked: pasteDialog.save()
                 }
             }
@@ -856,7 +860,7 @@ ApplicationWindow {
             for (let i = 0; i < count; ++i) widest = Math.max(widest, itemAt(i).implicitWidth)
             return widest + leftPadding + rightPadding
         }
-        background: Rectangle { color: win.ui.panel; border.color: win.ui.border; radius: win.rounding }
+        background: Rectangle { color: win.ui.panel; border.width: win.chromeBorder; border.color: win.ui.border; radius: win.rounding }
         delegate: AppMenuItem {}
     }
     component AppMenuItem: MenuItem {
@@ -1033,7 +1037,7 @@ ApplicationWindow {
                 popup: Popup {
                     y: themes.height + 4; width: 240; padding: 6
                     height: Math.min(contentItem.implicitHeight + 12, 420, win.height - 100)
-                    background: Rectangle { color: win.ui.panel; border.color: win.ui.border; radius: win.rounding }
+                    background: Rectangle { color: win.ui.panel; border.width: win.chromeBorder; border.color: win.ui.border; radius: win.rounding }
                     contentItem: ListView {
                         clip: true; implicitHeight: contentHeight
                         model: themes.popup.visible ? themes.delegateModel : null
@@ -1078,7 +1082,7 @@ ApplicationWindow {
                 popup: Popup {
                     y: fonts.height + 4; width: 320; padding: 6
                     height: Math.min(contentItem.implicitHeight + 12, 420, win.height - 100)
-                    background: Rectangle { color: win.ui.panel; border.color: win.ui.border; radius: win.rounding }
+                    background: Rectangle { color: win.ui.panel; border.width: win.chromeBorder; border.color: win.ui.border; radius: win.rounding }
                     contentItem: ListView {
                         clip: true; implicitHeight: contentHeight
                         model: fonts.popup.visible ? fonts.delegateModel : null
